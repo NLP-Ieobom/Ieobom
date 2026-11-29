@@ -956,12 +956,13 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .deep-page-actions .evidence-button:disabled { opacity: .45; cursor: default; }
 .deep-back-button { display: inline-flex; padding: 8px 0; margin-bottom: 12px; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
 .deep-concept-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.deep-learning-page .step-content > p + .deep-concept-list { margin-top: 10px; }
 .deep-concept-list span { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-soft); color: var(--accent); font-size: 12px; }
 .deep-learning-page .step-content { padding-inline: 112px 60px; font-size: 11px; line-height: 1.8; overflow-wrap: anywhere; }
 .deep-learning-page .step-content > p { white-space: pre-wrap; }
 .deep-learning-page .step-content > p,
 .deep-learning-page .deep-concept-list span,
-.deep-learning-page .question-detail p,
+.deep-learning-page .question-related p,
 .deep-learning-page .question-related h4,
 .deep-learning-page .question-related strong,
 .deep-learning-page .question-related a { font-size: 11px; }
@@ -985,7 +986,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .question-related strong, .question-related a { display: block; color: var(--accent); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .question-related a svg { margin-left: 5px; }
 .question-related small { display: block; margin: 4px 0; color: var(--muted); font-size: 10px; }
-.question-detail .evidence-button { margin: 4px 0 8px; }
+.deep-learning-page .question-related .evidence-button { margin: 4px 0 8px; }
 .research-status { color: var(--muted); font-size: 11px; }
 .chat-page-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 16px 0 10px; color: var(--muted); font-size: 11px; }
 .chat-view .chat-messages { min-height: 100px; }

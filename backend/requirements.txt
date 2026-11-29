@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+psycopg[binary]
+alembic
+boto3
+bcrypt
+pyjwt
+email-validator
+pgvector
