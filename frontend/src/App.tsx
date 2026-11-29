@@ -161,6 +161,7 @@ function Icon({
 
 type CourseMaterial = {
   documentId: string
+  createdAt: string
   id: string
   course: string
   title: string
@@ -250,7 +251,7 @@ function ProfileMenu({ user, onLogout, compact = false }: { user: User; onLogout
 
 const DeepLearningContext = createContext<(question: Question, onOpenSource?: () => void) => void>(() => {})
 
-function AppShell({ user, view, onOpenMap, onOpenSavedQuestions, selectedCourse, selectedMaterial, onOpenWorkspace, onLogout, recentMaterials = [], onOpenRecent, children }: {
+function AppShell({ user, view, onOpenMap, onOpenSavedQuestions, selectedCourse, selectedMaterial, onOpenWorkspace, onOpenCourse, onLogout, recentMaterials = [], onOpenRecent, children }: {
   user: User
   view: "workspace" | "map" | "saved"
   onOpenMap: () => void
@@ -258,6 +259,7 @@ function AppShell({ user, view, onOpenMap, onOpenSavedQuestions, selectedCourse,
   selectedCourse: string | null
   selectedMaterial: CourseMaterial | null
   onOpenWorkspace: (course: string | null) => void
+  onOpenCourse?: (id: string, name: string) => void
   onLogout: () => void
   recentMaterials?: CourseMaterial[]
   onOpenRecent?: (material: CourseMaterial) => void
@@ -288,7 +290,7 @@ function AppShell({ user, view, onOpenMap, onOpenSavedQuestions, selectedCourse,
           <ProfileMenu user={user} onLogout={onLogout} compact />
         </div>
       </header>
-      <div className="content"><div style={{ display: deepQuestion ? "none" : "contents" }}>{children}</div>{deepQuestion && <QuestionDeepDive key={deepQuestion.id} question={deepQuestion} onClose={() => setDeepQuestion(null)} onOpenSource={openSource.current ? () => { openSource.current?.(); setDeepQuestion(null) } : undefined} />}</div>
+      <div className="content"><div style={{ display: deepQuestion ? "none" : "contents" }}>{children}</div>{deepQuestion && <QuestionDeepDive key={deepQuestion.id} question={deepQuestion} onOpenCourse={onOpenCourse && ((id, name) => { onOpenCourse(id, name); setDeepQuestion(null) })} onClose={() => setDeepQuestion(null)} onOpenSource={openSource.current ? () => { openSource.current?.(); setDeepQuestion(null) } : undefined} />}</div>
     </main>
   </div></DeepLearningContext.Provider>
 }
@@ -477,17 +479,18 @@ function useQuestionAnalysis(question: Question, enabled: boolean) {
   return { analysis, error, retry: () => setAttempt(value => value + 1) }
 }
 
-function QuestionDeepDive({ question, onClose, onOpenSource }: { question: Question; onClose: () => void; onOpenSource?: () => void }) {
+function QuestionDeepDive({ question, onClose, onOpenSource, onOpenCourse }: { question: Question; onClose: () => void; onOpenSource?: () => void; onOpenCourse?: (id: string, name: string) => void }) {
   const { analysis, error, retry } = useQuestionAnalysis(question, true)
   const [openStep, setOpenStep] = useState(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const previousCourses = question.related_courses?.filter(course => course.relation === "previous") ?? []
   const nextCourses = question.related_courses?.filter(course => course.relation === "next") ?? []
+  const otherCourses = question.related_courses?.filter(course => course.relation === "related") ?? []
   useEffect(() => { heading.current?.focus() }, [])
   const steps: { title: string; icon: IconName; content: ReactNode }[] = [
-    { title: "관련 개념", icon: "brain", content: <>{!analysis && !error && <p role="status">개념을 불러오고 있어요.</p>}{error && <p role="alert">{error}<button onClick={retry}>다시 시도</button></p>}{analysis && (analysis.concepts.length ? <div className="deep-concept-list">{analysis.concepts.map(concept => <span key={concept.name}>{concept.name}</span>)}</div> : <p>등록된 개념이 없어요.</p>)}</> },
-    { title: "이전 과목", icon: "book", content: <RelatedCourseList courses={previousCourses} emptyMessage="연결된 이전 과목이 없어요." /> },
-    { title: "이후 과목", icon: "map", content: <RelatedCourseList courses={nextCourses} emptyMessage="연결된 이후 과목이 없어요." /> },
+    { title: "관련 개념", icon: "brain", content: <>{question.explanation?.body && <p>{question.explanation.body}</p>}{!analysis && !error && <p role="status">개념을 불러오고 있어요.</p>}{error && <p role="alert">{error}<button onClick={retry}>다시 시도</button></p>}{analysis && (analysis.concepts.length ? <div className="deep-concept-list">{analysis.concepts.map(concept => <span key={concept.name}>{concept.name}</span>)}</div> : <p>등록된 개념이 없어요.</p>)}{otherCourses.length > 0 && <RelatedCourseList courses={otherCourses} onOpenCourse={onOpenCourse} />}</> },
+    { title: "이전 과목", icon: "book", content: <RelatedCourseList courses={previousCourses} onOpenCourse={onOpenCourse} emptyMessage="연결된 이전 과목이 없어요." /> },
+    { title: "이후 과목", icon: "map", content: <RelatedCourseList courses={nextCourses} onOpenCourse={onOpenCourse} emptyMessage="연결된 이후 과목이 없어요." /> },
     { title: "연구 동향", icon: "chart", content: <ResearchTrendList trends={question.trends ?? []} /> },
   ]
   return <div className="deep-learning-page">
@@ -500,10 +503,13 @@ function QuestionDeepDive({ question, onClose, onOpenSource }: { question: Quest
   </div>
 }
 
-function RelatedCourseList({ courses, emptyMessage }: { courses: NonNullable<Question["related_courses"]>; emptyMessage: string }) {
+function RelatedCourseList({ courses, emptyMessage, onOpenCourse }: { courses: NonNullable<Question["related_courses"]>; emptyMessage?: string; onOpenCourse?: (id: string, name: string) => void }) {
   if (!courses.length) return <p>{emptyMessage}</p>
   return <section className="question-related" aria-label="연관 과목">
-    {courses.map(course => <div key={course.course_id}><strong>{course.name}</strong>{course.enrollment_status && <small>{({ not_enrolled: "미수강", in_progress: "수강 중", completed: "수강 완료" })[course.enrollment_status]}</small>}<p>{course.reason}</p>{course.next_topic && <p>다음 탐구: {course.next_topic}</p>}</div>)}
+    {courses.map(course => <div key={course.course_id}><strong>{course.name}</strong>{course.enrollment_status && <small>{({ not_enrolled: "미수강", in_progress: "수강 중", completed: "수강 완료" })[course.enrollment_status]}</small>}<p>{course.reason}</p>{course.next_topic && <p>다음 탐구: {course.next_topic}</p>}
+      {onOpenCourse && (course.enrollment_status === "in_progress" || course.enrollment_status === "completed") &&
+        <button type="button" className="evidence-button" aria-label={`${course.name} 워크스페이스로 이동`} onClick={() => onOpenCourse(course.course_id, course.name)}>워크스페이스로 이동<Icon name="arrow" size={14} /></button>}
+    </div>)}
   </section>
 }
 
@@ -517,9 +523,11 @@ function ResearchTrendList({ trends }: { trends: NonNullable<Question["trends"]>
 function QuestionCard({ question, onChange, onOpen, compact = false, number = 1, selected = false }: { question: Question; onChange: (question: Question) => void; onOpen?: () => void; compact?: boolean; number?: number; selected?: boolean }) {
   const [answerOpen, setAnswerOpen] = useState(selected)
   const openDeepLearning = useContext(DeepLearningContext)
-  const { analysis, error: answerError, retry: retryAnswer } = useQuestionAnalysis(question, answerOpen)
   useEffect(() => { if (selected) setAnswerOpen(true) }, [selected])
-  const answer = <div className="question-brief-answer">{analysis?.summary ? <p>{analysis.summary}</p> : <p role="status">{answerError || "간단한 답을 불러오고 있어요."}</p>}{answerError && <button onClick={retryAnswer}>다시 시도</button>}<button className="evidence-button" onClick={() => openDeepLearning({ ...question, analysis }, onOpen)}>더 깊이 알아보기<Icon name="arrow" size={13} /></button></div>
+  const answer = <div className="question-brief-answer">
+    <p>{question.explanation?.headline?.trim() || "간단한 답이 없어요."}</p>
+    <button className="evidence-button" onClick={() => openDeepLearning(question, onOpen)}>더 깊이 알아보기<Icon name="arrow" size={13} /></button>
+  </div>
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const toggle = async () => {
@@ -580,7 +588,7 @@ function PageLearning({ documentId, page, panelMode, setPanelMode, drafts, chatD
   const [chatAttempt, setChatAttempt] = useState(0)
   const active = useRef(true)
   const messagesEnd = useRef<HTMLDivElement>(null)
-  const analysisKey = `${analysisStatus?.job_status ?? ""}:${analysisStatus?.stage ?? ""}:${analysisAttempt}`
+  const analysisKey = `${analysisStatus?.job_status ?? ""}:${analysisStatus?.stage ?? ""}:${analysisStatus?.status ?? ""}:${analysisAttempt}`
   const learningKey = `${analysisKey}:${analysisStatus?.completed_pages ?? 0}`
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   useEffect(() => {
@@ -588,7 +596,7 @@ function PageLearning({ documentId, page, panelMode, setPanelMode, drafts, chatD
     setError(""); setNoteReady(false)
     getPageNote(documentId, page).then(result => {
       if (!cancelled) { setNote(drafts[page] ?? result.content ?? ""); setSavedNote(result.content ?? ""); setNoteReady(true) }
-    }).catch(error => { if (!cancelled) setError(error instanceof ApiError && error.status === 409 ? "페이지 추출이 끝나면 메모를 사용할 수 있어요." : "메모를 불러오지 못했어요.") })
+    }).catch(error => { if (!cancelled) setError(error instanceof ApiError && error.status === 409 ? "이 페이지의 메모를 아직 불러올 수 없어요. 잠시 후 다시 시도해 주세요." : "메모를 불러오지 못했어요.") })
     return () => { cancelled = true }
   }, [documentId, page, attempt, analysisKey])
   useEffect(() => {
@@ -649,7 +657,7 @@ function PageLearning({ documentId, page, panelMode, setPanelMode, drafts, chatD
   }
   const send = async () => {
     const question = chatInput.trim()
-    if (!question || question.length > 1000 || !chatReady || !learning?.analysis.question_eligible || pendingChats.has(page)) return
+    if (!question || question.length > 1000 || !chatReady || pendingChats.has(page)) return
     setPendingQuestion(question); setChatBusy(true); setChatError("")
     const knownIds = new Set(exchanges.map(exchange => exchange.id))
     const pending = askAboutPage(documentId, page, question)
@@ -684,7 +692,7 @@ function PageLearning({ documentId, page, panelMode, setPanelMode, drafts, chatD
     ? "다른 페이지의 질문도 살펴보세요."
     : waiting ? "완료된 페이지의 질문부터 자동으로 표시해요."
     : analysisStatus?.can_retry ? "분석을 다시 시도하면 완료된 부분에 이어서 진행해요." : "다른 페이지의 질문도 살펴보세요."
-  const canChat = Boolean(learning?.analysis.question_eligible && chatReady && !chatLoading && !chatBusy)
+  const canChat = Boolean(chatReady && !chatLoading && !chatBusy)
   return <aside className="assistant-panel">
     <div className="assistant-tabs" role="tablist" aria-label="학습 도구">{([{ mode: "notes", icon: "note", label: "메모" }, { mode: "questions", icon: "spark", label: "발견 질문" }, { mode: "chat", icon: "chat", label: "AI 대화" }] as const).map(tab => <button key={tab.mode} id={`learning-tab-${tab.mode}`} aria-controls={`learning-panel-${tab.mode}`} className={panelMode === tab.mode ? "active" : ""} role="tab" aria-selected={panelMode === tab.mode} onClick={() => setPanelMode(tab.mode)}><Icon name={tab.icon} size={15} />{tab.label}{tab.mode === "questions" && questions.length > 0 && <i />}</button>)}</div>
     {error && <p className="document-load-error" role="alert">{error}<button onClick={() => setAttempt(value => value + 1)}>다시 시도</button></p>}
@@ -708,7 +716,7 @@ function PageLearning({ documentId, page, panelMode, setPanelMode, drafts, chatD
       <div className="chat-page-heading"><span>{page}페이지에 대한 대화</span><button disabled={chatLoading || chatBusy} onClick={() => setChatAttempt(value => value + 1)}>대화 새로고침</button></div>
       <div className="chat-messages" role="log" aria-label="페이지별 AI 대화" aria-live="polite">
         {chatLoading && <p role="status">이전 대화를 불러오고 있어요.</p>}
-        {!chatLoading && !exchanges.length && <p className="chat-empty">{learning?.analysis.question_eligible ? "이 페이지에서 궁금한 내용을 물어보세요. 앞 대화를 이어서 질문할 수도 있어요." : learning?.analysis.question_eligible === false ? "이 페이지는 질문 생성 대상에서 제외됐어요. 다른 페이지에서 질문해 주세요." : "페이지 분석이 끝나면 질문할 수 있어요."}</p>}
+        {!chatLoading && !exchanges.length && <p className="chat-empty">{chatReady ? "이 페이지에서 궁금한 내용을 물어보세요. 앞 대화를 이어서 질문할 수도 있어요." : "이 페이지의 AI 대화를 아직 사용할 수 없어요."}</p>}
         {exchanges.map(exchange => <div className="chat-exchange" key={exchange.id}><div className="chat-message user"><p>{exchange.question}</p></div><div className="chat-answer"><small>{exchange.answer_status === "insufficient_evidence" ? "현재 페이지의 근거가 부족해요" : exchange.answer_status === "conversation" ? "AI 응답" : "페이지를 바탕으로 한 답변"}</small><p>{exchange.explanation}</p></div></div>)}
         {chatBusy && <div className="chat-exchange chat-exchange-pending"><div className="chat-message user"><p>{pendingQuestion}</p></div><div className="chat-message assistant"><span className="chat-typing-avatar" aria-hidden="true"><Icon name="spark" size={15} /></span><div className="chat-typing-bubble" role="status" aria-label="AI가 답변을 작성하고 있어요"><span className="chat-typing-dots" aria-hidden="true"><i /><i /><i /></span></div></div></div>}<div ref={messagesEnd} />
       </div>
@@ -818,6 +826,25 @@ function mindMapLayout(ids: string[], relations: { source_course_id: string; tar
   return { width: Math.max(1000, ordered.length * 320 - 50), height, positions }
 }
 
+function roundedMapPath(points: { x: number; y: number }[]) {
+  const corners = points.slice(1, -1).map((point, index) => {
+    const previous = points[index], next = points[index + 2]
+    const incoming = Math.hypot(point.x - previous.x, point.y - previous.y)
+    const outgoing = Math.hypot(next.x - point.x, next.y - point.y)
+    const radius = Math.min(16, incoming / 2, outgoing / 2)
+    if (!radius) return `L${point.x} ${point.y}`
+    const enterX = point.x + (previous.x - point.x) * radius / incoming
+    const enterY = point.y + (previous.y - point.y) * radius / incoming
+    const exitX = point.x + (next.x - point.x) * radius / outgoing
+    const exitY = point.y + (next.y - point.y) * radius / outgoing
+    return `L${enterX} ${enterY} Q${point.x} ${point.y} ${exitX} ${exitY}`
+  })
+  const first = points[0], last = points[points.length - 1]
+  return `M${first.x} ${first.y} ${corners.join(" ")} L${last.x} ${last.y}`
+}
+
+const defaultMapZoom = 0.8
+
 function CurriculumMap({ userId = "", onOpenCourse, onEnrollmentChanged }: { userId?: string; onOpenCourse?: (id: string, name: string) => void; onEnrollmentChanged?: () => void }) {
   const [curricula, setCurricula] = useState<Curriculum[]>([])
   const [curriculumId, setCurriculumId] = useState("")
@@ -830,11 +857,47 @@ function CurriculumMap({ userId = "", onOpenCourse, onEnrollmentChanged }: { use
   const [error, setError] = useState("")
   const [mutationError, setMutationError] = useState("")
   const [saving, setSaving] = useState(false)
-  const [zoom, setZoom] = useState(1)
+  const [zoom, setZoom] = useState(defaultMapZoom)
   const [viewportWidth, setViewportWidth] = useState(900)
   const [viewportHeight, setViewportHeight] = useState(510)
   const canvasRef = useRef<HTMLDivElement>(null)
-  const layout = useMemo(() => mindMapLayout((map?.courses ?? []).map(course => course.id), map?.relations ?? [], selected), [map, selected])
+  const [term, setTerm] = useState("")
+  const [area, setArea] = useState("")
+  const terms = useMemo(() => {
+    const groups = new Map<string, CurriculumMapData["courses"]>()
+    for (const course of map?.courses ?? []) {
+      for (const semester of new Set(course.semesters?.length ? course.semesters : [null])) {
+        const label = [course.year_level ? course.year_level + "학년" : "학년 미지정", semester ? semester + "학기" : "학기 미지정"].join(" · ")
+        const group = groups.get(label) ?? []
+        group.push(course)
+        groups.set(label, group)
+      }
+    }
+    return new Map([...groups].sort(([a], [b]) => a.localeCompare(b, "ko", { numeric: true })))
+  }, [map])
+  const areas = [...new Set((map?.courses ?? []).flatMap(course => course.areas ?? []))].sort()
+  const showMap = Boolean(term || area)
+  const coursesInScope = term ? terms.get(term) ?? [] : showMap ? map?.courses ?? [] : []
+  const filteredCourses = coursesInScope.filter(course => !area || course.areas?.includes(area))
+  const allRelations = (map?.relations ?? []).filter(edge => edge.source_course_id !== edge.target_course_id)
+  const connectedIds = new Set(allRelations.flatMap(edge => {
+    if (edge.source_course_id === selected) return [edge.target_course_id]
+    if (edge.target_course_id === selected) return [edge.source_course_id]
+    return []
+  }))
+  const nodes = selected
+    ? (map?.courses ?? []).filter(course => course.id === selected || connectedIds.has(course.id))
+    : filteredCourses
+  const ids = new Set(nodes.map(course => course.id))
+  const relations = allRelations.filter(edge => ids.has(edge.source_course_id) && ids.has(edge.target_course_id))
+  const related = relations.filter(edge => edge.source_course_id === selected || edge.target_course_id === selected)
+  const layout = mindMapLayout([...ids], selected ? related : relations, selected)
+  function chooseTerm(value: string) {
+    setTerm(value)
+    setSelected(null)
+    setCourseQuery("")
+    setZoom(defaultMapZoom)
+  }
   const worldWidth = layout.width
   const worldHeight = layout.height
   const positions = layout.positions
@@ -945,36 +1008,63 @@ function CurriculumMap({ userId = "", onOpenCourse, onEnrollmentChanged }: { use
     finally { if (active.current) setSaving(false) }
   }
   const scale = zoom
-  const nodes = map?.courses ?? []
   useLayoutEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     canvas.scrollLeft = Math.max(0, (worldWidth * scale - canvas.clientWidth) / 2)
     canvas.scrollTop = Math.max(0, (worldHeight * scale - canvas.clientHeight) / 2)
   }, [selected, curriculumId, worldWidth, worldHeight, viewportWidth, viewportHeight])
-  useEffect(() => { setZoom(1) }, [selected, curriculumId])
+  useEffect(() => { setZoom(defaultMapZoom) }, [selected, curriculumId, area])
   const selectedNode = nodes.find(node => node.id === selected)
-  const related = (map?.relations ?? []).filter(relation => relation.source_course_id === selected || relation.target_course_id === selected)
   const enrollmentLabel = { not_enrolled: "미수강", in_progress: "수강 중", completed: "수강 완료" }
   const relationLabel = (source: string, type: string) => ["demo", "ssu_2026_provisional"].includes(source) ? "시연용 학습 추천" : type === "prerequisite" ? "선수 관계" : type === "recommended" ? "학습 추천" : "과목 연결"
   return <div className="curriculum-home">
     <header className="page-header curriculum-page-heading"><div><span className="eyebrow">CURRICULUM KNOWLEDGE MAP</span><h1>커리큘럼 맵<span>.</span></h1><p>하나의 개념이 다음 과목으로 이어지는 흐름을 살펴보세요.</p></div></header>
-    <section className="map-layout" aria-label="커리큘럼 맵">
+    <section className={`map-layout${!showMap && terms.size ? " map-layout-overview" : ""}`} aria-label="커리큘럼 맵">
       <div className="knowledge-map">
-        <div className="map-toolbar"><label>교육과정 <select aria-label="교육과정 선택" value={curriculumId} disabled={loadingCurricula || saving || !curricula.length} onChange={event => setCurriculumId(event.target.value)}>{!curricula.length && <option value="">교육과정 선택</option>}{curricula.map(item => <option key={item.id} value={item.id}>{item.institution} · {item.department} · {item.entry_year}{item.is_demo ? " (시연용)" : ""}</option>)}</select></label><div className="map-course-picker"><input type="search" aria-label="맵 과목 검색" placeholder="다른 과목 찾아보기" value={courseQuery} onChange={event => setCourseQuery(event.target.value)} />{selected && <button onClick={() => { setSelected(null); setCourseQuery("") }}>전체 과목 보기</button>}{courseQuery.trim() && <div className="map-course-results">{nodes.filter(node => `${node.name} ${node.course_code ?? ""}`.toLowerCase().includes(courseQuery.trim().toLowerCase())).map(node => <button key={node.id} onClick={() => { setSelected(node.id); setCourseQuery("") }}>{node.name}{node.course_code && <small>{node.course_code}</small>}</button>)}{!nodes.some(node => `${node.name} ${node.course_code ?? ""}`.toLowerCase().includes(courseQuery.trim().toLowerCase())) && <p>검색 결과가 없어요.</p>}</div>}</div><span>{nodes.length}개 과목 · {map?.relations.length ?? 0}개 연결</span><div className="map-zoom-controls"><button aria-label="맵 축소" disabled={zoom <= .1} onClick={() => setZoom(value => Math.max(.1, +(value - .2).toFixed(1)))}><Icon name="zoomOut" size={16} /></button><button className="map-zoom-reset" aria-label="맵 화면에 맞추기" onClick={() => { setZoom(Math.min(1, (viewportWidth - 24) / worldWidth, (viewportHeight - 24) / worldHeight)); if (canvasRef.current) { canvasRef.current.scrollLeft = 0; canvasRef.current.scrollTop = 0 } }}>{Math.round(scale * 100)}%</button><button aria-label="맵 확대" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, +(value + .2).toFixed(1)))}><Icon name="zoomIn" size={16} /></button></div></div>
+        <div className="map-toolbar"><label>교육과정 <select aria-label="교육과정 선택" value={curriculumId} disabled={loadingCurricula || saving || !curricula.length} onChange={event => { chooseTerm(""); setArea(""); setCurriculumId(event.target.value) }}>{!curricula.length && <option value="">교육과정 선택</option>}{curricula.map(item => <option key={item.id} value={item.id}>{item.institution} · {item.department} · {item.entry_year}{item.is_demo ? " (시연용)" : ""}</option>)}</select></label><label>학년·학기 <select value={term} onChange={event => chooseTerm(event.target.value)}><option value="">전체 학년·학기</option>{[...terms.keys()].map(label => <option key={label}>{label}</option>)}</select></label>
+        <label>세부전공 <select disabled={loadingMap || !areas.length} value={area} onChange={event => { setArea(event.target.value); setSelected(null); setCourseQuery("") }}><option value="">전체 세부전공</option>{areas.map(name => <option key={name}>{name}</option>)}</select></label>
+        <div className="map-course-picker"><input type="search" disabled={!showMap} aria-label="맵 과목 검색" placeholder="다른 과목 찾아보기" value={courseQuery} onChange={event => setCourseQuery(event.target.value)} />{courseQuery.trim() && <div className="map-course-results">{filteredCourses.filter(node => `${node.name} ${node.course_code ?? ""}`.toLowerCase().includes(courseQuery.trim().toLowerCase())).map(node => <button key={node.id} onClick={() => { setSelected(node.id); setCourseQuery("") }}>{node.name}{node.course_code && <small>{node.course_code}</small>}</button>)}{!filteredCourses.some(node => `${node.name} ${node.course_code ?? ""}`.toLowerCase().includes(courseQuery.trim().toLowerCase())) && <p>검색 결과가 없어요.</p>}</div>}</div></div>
+        {showMap && <div className="map-view-controls">{selected && <button onClick={() => { setSelected(null); setCourseQuery("") }}>전체 과목 보기</button>}<span>{nodes.length}개 과목 · {relations.length}개 연결</span><div className="map-zoom-controls"><button aria-label="맵 축소" disabled={zoom <= .1} onClick={() => setZoom(value => Math.max(.1, +(value - .2).toFixed(1)))}><Icon name="zoomOut" size={16} /></button><button className="map-zoom-reset" aria-label="맵 화면에 맞추기" onClick={() => { setZoom(Math.min(1, (viewportWidth - 24) / worldWidth, (viewportHeight - 24) / worldHeight)); if (canvasRef.current) { canvasRef.current.scrollLeft = 0; canvasRef.current.scrollTop = 0 } }}>{Math.round(scale * 100)}%</button><button aria-label="맵 확대" disabled={zoom >= 2} onClick={() => setZoom(value => Math.min(2, +(value + .2).toFixed(1)))}><Icon name="zoomIn" size={16} /></button></div></div>}
         {error && <p className="document-load-error" role="alert">{error}<button onClick={() => setAttempt(value => value + 1)}>다시 시도</button></p>}
-        <div className="map-canvas" ref={canvasRef} tabIndex={0} aria-label="과목 연결 지도"><div className="map-scaled-bounds" style={{ width: worldWidth * scale, height: worldHeight * scale, marginTop: Math.max(0, (viewportHeight - worldHeight * scale) / 2) }}><div className="map-world" style={{ width: worldWidth, height: worldHeight, transform: `scale(${scale})` }}>
-          {(loadingMap || loadingCurricula) && <p className="map-empty" role="status">과목을 불러오고 있어요.</p>}{!loadingMap && !loadingCurricula && !error && !nodes.length && <p className="map-empty">{curricula.length ? "등록된 과목이 없어요." : "등록된 교육과정이 없어요."}</p>}
+        {!showMap && terms.size > 0 && <section className="term-overview" aria-labelledby="term-overview-heading">
+          <h2 id="term-overview-heading">학년·학기 선택</h2>
+          <div className="term-card-grid">{[...terms].map(([label, courses]) =>
+            <button type="button" className="term-card" key={label} onClick={() => chooseTerm(label)}>
+              <span className="term-card-header">
+                <strong>{label}</strong>
+                <span className="term-card-arrow"><Icon name="arrow" size={16} /></span>
+              </span>
+              <small>{courses.length}개 과목</small>
+              <span className="term-card-courses">{courses.map(course => course.name).join(" · ")}</span>
+            </button>
+          )}</div>
+        </section>}
+        <div style={!showMap && terms.size ? { display: "none" } : undefined} className="map-canvas" ref={canvasRef} tabIndex={0} aria-label="과목 연결 지도"><div className="map-scaled-bounds" style={{ width: worldWidth * scale, height: worldHeight * scale, marginTop: Math.max(0, (viewportHeight - worldHeight * scale) / 2) }}><div className="map-world" style={{ width: worldWidth, height: worldHeight, transform: `scale(${scale})` }}>
+          {(loadingMap || loadingCurricula) && <p className="map-empty" role="status">과목을 불러오고 있어요.</p>}{!loadingMap && !loadingCurricula && !error && !nodes.length && <p className="map-empty">{area ? (term ? "선택한 학년·학기에 해당 세부전공 과목이 없어요." : "선택한 세부전공에 해당하는 과목이 없어요.") : curricula.length ? "등록된 과목이 없어요." : "등록된 교육과정이 없어요."}</p>}
           {related.length > 0 && <svg className="course-relations" width={worldWidth} height={worldHeight} role="img" aria-label="과목 간 학습 연결 관계"><defs><linearGradient id="course-connection-line" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2={worldWidth} y2="0"><stop stopColor="#3155d8" stopOpacity=".25" /><stop offset=".5" stopColor="#3155d8" /><stop offset="1" stopColor="#3155d8" stopOpacity=".25" /></linearGradient></defs>{related.map(relation => {
             const from = positions.get(relation.source_course_id), to = positions.get(relation.target_course_id)
             if (!from || !to) return null
             const emphasized = relation.source_course_id === selected
-            const horizontal = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y)
-            const forward = horizontal ? to.x > from.x : to.y > from.y
-            const start = horizontal ? { x: from.x + (forward ? 190 : 0), y: from.y + 72 } : { x: from.x + 95, y: from.y + (forward ? 144 : 0) }
-            const end = horizontal ? { x: to.x + (forward ? 0 : 190), y: to.y + 72 } : { x: to.x + 95, y: to.y + (forward ? 0 : 144) }
+            const sameColumn = from.x === to.x
+            const forward = to.x >= from.x
+            const start = { x: from.x + (forward ? 190 : 0), y: from.y + 72 }
+            const end = { x: to.x + (sameColumn || !forward ? 190 : 0), y: to.y + 72 }
             const middleX = (start.x + end.x) / 2, middleY = (start.y + end.y) / 2
-            const curve = horizontal ? `M${start.x} ${start.y} C${middleX} ${start.y} ${middleX} ${end.y} ${end.x} ${end.y}` : `M${start.x} ${start.y} C${start.x} ${middleY} ${end.x} ${middleY} ${end.x} ${end.y}`
+            const blocked = [...positions.values()].some(card => card !== from && card !== to
+              && card.x < Math.max(start.x, end.x) && card.x + 190 > Math.min(start.x, end.x)
+              && card.y < Math.max(start.y, end.y) + 8 && card.y + 144 > Math.min(start.y, end.y) - 8)
+            const startLane = start.x + (forward ? 18 : -18)
+            const endLane = end.x + (forward ? -18 : 18)
+            const bypassY = middleY < worldHeight / 2 ? 20 : worldHeight - 20
+            const curve = sameColumn
+              ? roundedMapPath([start, { x: startLane, y: start.y }, { x: startLane, y: end.y }, end])
+              : blocked
+                ? roundedMapPath([
+                  start, { x: startLane, y: start.y }, { x: startLane, y: bypassY },
+                  { x: endLane, y: bypassY }, { x: endLane, y: end.y }, end,
+                ])
+                : `M${start.x} ${start.y} C${middleX} ${start.y} ${middleX} ${end.y} ${end.x} ${end.y}`
             return <g key={relation.id} ref={group => {
               const path = group?.querySelector("path")
               const dot = group?.querySelector("circle")
@@ -989,8 +1079,8 @@ function CurriculumMap({ userId = "", onOpenCourse, onEnrollmentChanged }: { use
         <div className="map-status-key"><span>미수강</span><span>수강 중</span><span>수강 완료</span></div>
       </div>
       <aside className="map-aside"><div className="selected-concept"><span className="eyebrow">SELECTED COURSE</span><div className="concept-icon"><Icon name="layers" size={22} /></div><div className="course-title-row"><h2>{selectedNode?.name ?? "과목 선택"}</h2></div>
-        {selectedNode ? <><label className="enrollment-control">수강 상태<select aria-label="수강 상태" disabled={saving} value={selectedNode.enrollment_status} onChange={event => void changeEnrollment(selectedNode.id, event.target.value as EnrollmentStatus)}><option value="not_enrolled">미수강</option><option value="in_progress">수강 중</option><option value="completed">수강 완료</option></select></label>{saving && <p role="status">수강 상태를 저장하고 있어요.</p>}{mutationError && <p role="alert">{mutationError}</p>}<div className="skill-tags">{selectedNode.course_code && <span>{selectedNode.course_code}</span>}{selectedNode.curriculum_year && <span>{selectedNode.curriculum_year} 교육과정</span>}</div>{selectedNode.reading_progress.progress_percent != null && <p className="course-reading-progress">자료 열람 {selectedNode.reading_progress.progress_percent}%</p>}<button className="map-workspace-button" disabled={selectedNode.enrollment_status === "not_enrolled" || !onOpenCourse || saving} onClick={() => onOpenCourse?.(selectedNode.id, selectedNode.name)}>워크스페이스로 이동<Icon name="arrow" size={16} /></button></> : <p>맵에서 과목을 선택해 주세요.</p>}
-      </div><div className="map-related-courses"><h3>연관 과목</h3><p>선택한 과목과 이어지는 학습 흐름이에요.</p>{related.map(relation => { const next = relation.source_course_id === selected; const target = nodes.find(node => node.id === (next ? relation.target_course_id : relation.source_course_id)); return target && <button className="related-course-row" key={relation.id} onClick={() => setSelected(target.id)}><strong>{target.name}</strong><span>{next ? "이후 학습" : "앞선 학습"} · {relationLabel(relation.source, relation.relation_type)}</span></button> })}{!related.length && <div className="map-related-empty">{selectedNode ? "등록된 연결 관계가 없어요." : "과목을 선택해 주세요."}</div>}</div></aside>
+        {selectedNode ? <><label className="enrollment-control">수강 상태<select aria-label="수강 상태" disabled={saving} value={selectedNode.enrollment_status} onChange={event => void changeEnrollment(selectedNode.id, event.target.value as EnrollmentStatus)}><option value="not_enrolled">미수강</option><option value="in_progress">수강 중</option><option value="completed">수강 완료</option></select></label>{saving && <p role="status">수강 상태를 저장하고 있어요.</p>}{mutationError && <p role="alert">{mutationError}</p>}<div className="skill-tags">{selectedNode.course_code && <span>{selectedNode.course_code}</span>}{selectedNode.curriculum_year && <span>{selectedNode.curriculum_year} 교육과정</span>}</div>{selectedNode.reading_progress.progress_percent != null && <p className="course-reading-progress">자료 열람 {selectedNode.reading_progress.progress_percent}%</p>}<button className="map-workspace-button" disabled={selectedNode.enrollment_status === "not_enrolled" || !onOpenCourse || saving} onClick={() => onOpenCourse?.(selectedNode.id, selectedNode.name)}>워크스페이스로 이동<Icon name="arrow" size={16} /></button></> : <p>{showMap ? "맵에서 과목을 선택해 주세요." : "학년·학기를 선택하면 세부전공별 과목을 볼 수 있어요."}</p>}
+      </div><div className="map-related-courses"><h3>연관 과목</h3><p>선택한 과목과 이어지는 학습 흐름이에요.</p>{related.map(relation => { const next = relation.source_course_id === selected; const target = nodes.find(node => node.id === (next ? relation.target_course_id : relation.source_course_id)); return target && <button className="related-course-row" key={relation.id} onClick={() => setSelected(target.id)}><strong>{target.name}</strong><span>{relation.relation_type === "prerequisite" ? (next ? "후속 과목" : "선수 과목") : relationLabel(relation.source, relation.relation_type)}{relation.reason && <> · {relation.reason}</>}</span></button> })}{!related.length && <div className="map-related-empty">{selectedNode ? "등록된 연결 관계가 없어요." : "과목을 선택해 주세요."}</div>}</div></aside>
     </section>
   </div>
 }
@@ -1160,7 +1250,7 @@ function WorkspaceLibrary({
 
 
 function makeMaterial(document: Document, course: string): CourseMaterial {
-  return { id: document.document_id, documentId: document.document_id, course,
+  return { id: document.document_id, documentId: document.document_id, createdAt: document.created_at, course,
     title: document.filename.replace(/\.pdf$/i, ""), fileName: document.filename,
     meta: document.status, week: new Date(document.created_at).toLocaleDateString("ko-KR"), color: "#3155d8", readingProgress: document.reading_progress }
 }
@@ -1227,7 +1317,8 @@ export default function App() {
     })).then((results) => {
       if (cancelled) return
       const failures = results.filter((result) => result.status === "rejected")
-      setMaterials(results.flatMap((result) => result.status === "fulfilled" ? result.value : []))
+      setMaterials(results.flatMap(result => result.status === "fulfilled" ? result.value : [])
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)))
       if (failures.length) setDocumentError("일부 과목의 자료를 불러오지 못했어요. 다시 시도해 주세요.")
       setLoadingDocuments(false)
     })
@@ -1251,6 +1342,10 @@ export default function App() {
     return material ? [material] : []
   })
   const openWorkspace = (course: string | null) => { setView("workspace"); setSelectedCourse(course); setSelectedMaterial(null); setReload(value => value + 1) }
+  const openCourseWorkspace = (id: string, name: string) => {
+    const entry = Object.entries(courseIds).find(([, courseId]) => courseId === id)
+    openWorkspace(entry?.[0] ?? name)
+  }
   const openMap = () => { setView("map"); setSelectedCourse(null); setSelectedMaterial(null) }
   const removePdf = async (material: CourseMaterial) => {
     const userId = user?.id
@@ -1259,9 +1354,9 @@ export default function App() {
   }
   if (checkingSession) return <main className="login-page"><p role="status">로그인을 확인하고 있어요.</p></main>
   if (!user) return <>{sessionError && <p className="session-error" role="alert">{sessionError}</p>}<LoginScreen onLogin={login} /></>
-  return <AppShell user={user} view={view} recentMaterials={recentMaterials} onOpenRecent={openMaterial} onOpenSavedQuestions={() => { setView("saved"); setSelectedCourse(null); setSelectedMaterial(null) }} onOpenMap={() => { setView("map"); setSelectedCourse(null); setSelectedMaterial(null) }} selectedCourse={selectedCourse} selectedMaterial={selectedMaterial} onOpenWorkspace={openWorkspace} onLogout={() => { void apiLogout().catch(() => {}) }}>
+  return <AppShell user={user} view={view} recentMaterials={recentMaterials} onOpenRecent={openMaterial} onOpenSavedQuestions={() => { setView("saved"); setSelectedCourse(null); setSelectedMaterial(null) }} onOpenMap={() => { setView("map"); setSelectedCourse(null); setSelectedMaterial(null) }} selectedCourse={selectedCourse} selectedMaterial={selectedMaterial} onOpenWorkspace={openWorkspace} onOpenCourse={openCourseWorkspace} onLogout={() => { void apiLogout().catch(() => {}) }}>
     {view === "workspace" && documentError && <div className="document-load-error" role="alert"><p>{documentError}</p><button type="button" onClick={() => setReload((value) => value + 1)}>다시 시도</button></div>}
-    {view === "map" && <CurriculumMap key={user.id} userId={user.id} onEnrollmentChanged={() => setReload(value => value + 1)} onOpenCourse={(id, name) => { const entry = Object.entries(courseIds).find(([, courseId]) => courseId === id); openWorkspace(entry?.[0] ?? name) }} />}
+    {view === "map" && <CurriculumMap key={user.id} userId={user.id} onEnrollmentChanged={() => setReload(value => value + 1)} onOpenCourse={openCourseWorkspace} />}
     {view === "saved" && <SavedQuestionsView materials={materials} onOpen={openMaterial} />}
     {view === "workspace" && !selectedCourse && <WorkspacePicker recentDocumentIds={recentIds} courseLoading={loadingCourses} courseError={courseError} courseProgress={courseProgress} courseStatuses={courseStatuses} onOpenMap={openMap} onRetry={() => setReload(value => value + 1)} courseIds={courseIds} materials={materials} loading={loadingDocuments || Boolean(documentError)} onSelect={openWorkspace} onOpenMaterial={openMaterial} />}
     {selectedCourse && !selectedMaterial && <>
