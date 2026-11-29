@@ -30,16 +30,18 @@ function PdfPage({ page, scale, questions, onQuestionClick, onRendered }: { page
   }, [page, scale])
   const markers = useMemo(() => {
     const counts = new Map<string, number>()
-    return questions.flatMap(question => evidenceFor(question.evidence_blocks ?? [], question.evidence_block_ids ?? []).map(block => {
-      const overlap = counts.get(block.block_id) ?? 0
-      counts.set(block.block_id, overlap + 1)
+    return [...new Map(questions.map(question => [question.id, question])).values()].map(question => {
+      const block = evidenceFor(question.evidence_blocks ?? [], question.evidence_block_ids ?? [])[0]
+      const anchor = block?.block_id ?? ""
+      const overlap = counts.get(anchor) ?? 0
+      counts.set(anchor, overlap + 1)
       return { question, block, overlap }
-    }))
+    })
   }, [questions])
   return <div className="pdf-sheet" data-pdf-page={page.pageNumber} style={{ width: viewport.width, height: viewport.height }}>
     <canvas key={`${page.pageNumber}:${scale}`} ref={canvas} aria-label={`${page.pageNumber}페이지`} style={{ width: '100%', height: '100%' }} />
     {markers.map(({ question, block, overlap }) => {
-      return <button key={`${question.id}:${block.block_id}`} type="button" className="pdf-question-marker" aria-label={`발견 질문: ${question.content}`} title={question.content} onClick={() => onQuestionClick?.(question)} style={{ left: Math.max(4, Math.min(viewport.width - 36, block.bbox[2] * viewport.width + 12)), top: Math.max(4, Math.min(viewport.height - 36, (block.bbox[1] + block.bbox[3]) / 2 * viewport.height - 16 + overlap * 36)) }}><img src={questionMarkerUrl} alt="" draggable={false} /></button>
+      return <button key={question.id} type="button" className="pdf-question-marker" aria-label={`발견 질문: ${question.content}`} title={question.content} onClick={() => onQuestionClick?.(question)} style={{ left: Math.max(4, Math.min(viewport.width - 36, block ? block.bbox[2] * viewport.width + 12 : viewport.width - 36)), top: Math.max(4, Math.min(viewport.height - 36, (block ? (block.bbox[1] + block.bbox[3]) / 2 * viewport.height - 16 : 4) + overlap * 36)) }}><img src={questionMarkerUrl} alt="" draggable={false} /></button>
     })}
     {error && <p role="alert">{error}</p>}
   </div>

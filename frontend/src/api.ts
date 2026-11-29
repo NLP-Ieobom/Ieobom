@@ -89,10 +89,10 @@ export async function uploadDocument(file: File, courseId: string) {
 }
 
 export type EnrollmentStatus = 'not_enrolled' | 'in_progress' | 'completed'
-export type Course = { id: string; name: string; course_code: string | null; curriculum_year: number | null; curriculum_id?: string | null }
+export type Course = { year_level?: number | null; semesters?: number[]; areas?: string[]; id: string; name: string; course_code: string | null; curriculum_year: number | null; curriculum_id?: string | null }
 export type EnrolledCourse = Course & { enrollment_status: EnrollmentStatus; reading_progress: ReadingProgress }
 export type Curriculum = { id: string; institution: string; department: string; entry_year: number; is_demo: boolean }
-export type CourseRelation = { id: string; source_course_id: string; target_course_id: string; relation_type: string; source: string }
+export type CourseRelation = { reason?: string | null; id: string; source_course_id: string; target_course_id: string; relation_type: string; source: string }
 export type CurriculumMapData = { curriculum: Curriculum; courses: EnrolledCourse[]; relations: CourseRelation[] }
 export type PageNote = { document_id: string; page_number: number; content: string | null }
 export type EvidenceBlock = { block_id: string; bbox: [number, number, number, number] }
