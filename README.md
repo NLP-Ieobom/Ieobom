@@ -84,7 +84,7 @@
 | 팀원 | 담당 | 주요 구현 내용 |
 | --- | --- | --- |
 | [장수연](https://github.com/laneeeey) | 프론트엔드 | PDF 뷰어와 질문 마커, 메모·대화·심화 학습 화면, 저장한 질문과 커리큘럼 맵 |
-| [김선재](https://github.com/SSUNOWL) | 백엔드·배포 | 인증·문서·학습 기록 API, DB 설계, 분석 워커 분리와 작업 배분·복구, AWS 배포 자동화 |
+| [김선재](https://github.com/SSUNOWL) · [백엔드 개발 기록](docs/backend-portfolio.md) | 백엔드·배포 | 인증·문서·학습 기록 API, DB 설계, 분석 워커 분리와 작업 배분·복구, AWS 배포 자동화 |
 | [신준철](https://github.com/juncheolShin) | PDF 추출·교육과정 | 본문·표·원문 좌표 추출, 숭실대 과목 연결 그래프 구축, 대화 맥락을 반영한 페이지별 챗봇 |
 | [송유진](https://github.com/jiniyou04) | 질문 생성·심화 학습 | 탐구 질문과 해설 생성, 임베딩 기반 과목 추천, 질문별 논문 검색과 초록 요약 |
 
