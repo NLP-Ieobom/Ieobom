@@ -78,7 +78,8 @@ export default function PdfReader({ url, zoom, navigation, onPageChange, onPageC
     let cancelled = false
     setDocument(null); setPage(null); setError('')
     const source = new URL(url, window.location.href)
-    const documentUrl = source.hostname === 'ieobom-materials.s3.amazonaws.com' ? `/pdf-file${source.pathname}${source.search}` : url
+    const useProxy = import.meta.env.PDF_PROXY_ENABLED && source.hostname.endsWith('.s3.amazonaws.com')
+    const documentUrl = useProxy ? `/pdf-file${source.pathname}${source.search}` : url
     const loading = getDocument({ url: documentUrl })
     loading.promise.then(pdf => {
       if (cancelled) return

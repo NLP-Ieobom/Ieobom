@@ -1,8 +1,7 @@
 # 프론트 연동 API 명세
 
-현재 라우터 31개 기준. 구조는 [architecture.md](architecture.md), 실행 가능한 요청은
-[Swagger](https://13-209-160-89.sslip.io/docs), 기계용 스키마는
-[OpenAPI](https://13-209-160-89.sslip.io/openapi.json)에서 확인한다.
+현재 라우터 31개 기준. 구조는 [architecture.md](architecture.md)에 정리했다.
+API 서버의 `/docs`에서 요청을 실행하고 `/openapi.json`에서 OpenAPI 스키마를 확인할 수 있다.
 
 [공통 규칙](#공통-규칙) · [인증](#인증) · [커리큘럼·과목](#커리큘럼과-과목) ·
 [PDF](#pdf-등록과-조회) · [분석 상태](#분석-상태와-재시도) · [질문](#페이지-분석과-질문) ·
@@ -10,8 +9,8 @@
 
 ## 공통 규칙
 
-Base URL은 `https://13-209-160-89.sslip.io/api/v1`이다. 아래 경로는 이 주소 뒤에 붙인다.
-로컬은 `http://localhost:8000/api/v1`을 사용한다. `/health`만 접두사 밖에 있다.
+아래 경로는 배포 환경에서 `https://<API_DOMAIN>/api/v1`, 로컬에서 `http://localhost:8000/api/v1` 뒤에 붙인다.
+상태 확인 경로 `/health`에는 `/api/v1`을 붙이지 않는다.
 
 - 인증 예외로 표시한 API 외에는 `Authorization: Bearer <access_token>`이 필요하다.
   Swagger Authorize에는 토큰 값만 넣는다.

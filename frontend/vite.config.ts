@@ -1,4 +1,4 @@
-import { defineConfig, type HtmlTagDescriptor, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type HtmlTagDescriptor, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import fs from 'node:fs'
@@ -10,11 +10,15 @@ const siteConfiguration = JSON.parse(fs.readFileSync(new URL('./.figma/make/site
 
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
+  const { API_DOMAIN, S3_BUCKET_NAME } = loadEnv(mode, process.cwd(), ['API_DOMAIN', 'S3_BUCKET_NAME'])
   // .figma/make/deploy-preview passes `--mode development` for cached-preview builds.
   const emitSourcemaps = mode === 'development'
 
   return {
     base: process.env.FIGMA_PUBLIC_URL ? `${process.env.FIGMA_PUBLIC_URL}/` : '/',
+    define: {
+      'import.meta.env.PDF_PROXY_ENABLED': Boolean(S3_BUCKET_NAME),
+    },
     build: {
       sourcemap: emitSourcemaps ? 'inline' : false,
       minify: !emitSourcemaps,
@@ -38,8 +42,14 @@ export default defineConfig(({ mode }) => {
       port: parseInt(process.env.PORT || '8443'),
       strictPort: true,
       proxy: {
-        '/api/v1': { target: 'https://13-209-160-89.sslip.io', changeOrigin: true },
-        '/pdf-file': { target: 'https://ieobom-materials.s3.amazonaws.com', changeOrigin: true, rewrite: requestPath => requestPath.replace(/^\/pdf-file/, '') },
+        '/api/v1': { target: API_DOMAIN ? `https://${API_DOMAIN}` : 'http://127.0.0.1:8000', changeOrigin: true },
+        ...(S3_BUCKET_NAME && {
+          '/pdf-file': {
+            target: `https://${S3_BUCKET_NAME}.s3.amazonaws.com`,
+            changeOrigin: true,
+            rewrite: requestPath => requestPath.replace(/^\/pdf-file/, ''),
+          },
+        }),
       },
       watch: {
         ignored: [
