@@ -15,7 +15,10 @@ Vercel 프로젝트가 다음 저장소와 디렉터리를 사용하도록 설�
 
 `package.json`의 packageManager는 `pnpm@10.34.3`입니다. Install Command를 수동 지정했다면 이 설정과 맞는지 확인하세요. 로컬 npm 검증용 `package-lock.json`도 포함합니다.
 
-`vercel.json`은 API와 PDF 파일 프록시 경로도 정의합니다. 빌드에는 `.figma/make/site.json`이 필요합니다. 기본 백엔드 주소를 사용할 때 별도 프론트엔드 환경 변수는 필요하지 않습니다.
+Vercel 프로젝트의 Environment Variables에 [백엔드 연결](README.md#백엔드-연결)에서 설명한
+`API_DOMAIN`과 `S3_BUCKET_NAME`을 등록하고 다시 배포합니다. Preview와 Production에서 각각 값을 확인하세요.
+`vercel.json`은 두 값을 사용해 `/api/v1/` 및 `/pdf-file/` 요청을 전달합니다.
+프록시를 사용할 때는 `VITE_API_BASE_URL`을 비워 둡니다. 빌드에는 `.figma/make/site.json`이 필요합니다.
 
 이 파일은 Vercel의 실제 Git 연결, 운영 브랜치, 도메인 또는 접근 보호 설정을 변경하지 않습니다. 자동 배포가 연결된 경우 push가 배포를 유발할 수 있으므로 프로젝트 대시보드에서 연결 상태를 확인하세요.
 

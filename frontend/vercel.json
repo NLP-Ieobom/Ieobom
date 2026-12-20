@@ -3,14 +3,16 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [
+  "routes": [
     {
-      "source": "/api/v1/:path*",
-      "destination": "https://13-209-160-89.sslip.io/api/v1/:path*"
+      "src": "/api/v1/(.*)",
+      "dest": "https://${API_DOMAIN}/api/v1/$1",
+      "env": ["API_DOMAIN"]
     },
     {
-      "source": "/pdf-file/:path*",
-      "destination": "https://ieobom-materials.s3.amazonaws.com/:path*"
+      "src": "/pdf-file/(.*)",
+      "dest": "https://${S3_BUCKET_NAME}.s3.amazonaws.com/$1",
+      "env": ["S3_BUCKET_NAME"]
     }
   ]
 }

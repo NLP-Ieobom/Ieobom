@@ -1,5 +1,7 @@
+# Nginx 변수는 그대로 두고 배포 도메인만 치환한다.
+# API_DOMAIN=api.example.com envsubst '$API_DOMAIN' < ieobom-backend.conf.template > /etc/nginx/sites-available/ieobom-backend.conf
 server {
-    server_name 13-209-160-89.sslip.io;
+    server_name ${API_DOMAIN};
 
     location / {
         proxy_pass http://127.0.0.1:8000;
@@ -10,18 +12,18 @@ server {
     }
 
     listen 443 ssl; # managed by Certbot
-    ssl_certificate /etc/letsencrypt/live/13-209-160-89.sslip.io/fullchain.pem; # managed by Certbot
-    ssl_certificate_key /etc/letsencrypt/live/13-209-160-89.sslip.io/privkey.pem; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/${API_DOMAIN}/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/${API_DOMAIN}/privkey.pem; # managed by Certbot
     include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
 }
 
 server {
-    if ($host = 13-209-160-89.sslip.io) {
+    if ($host = ${API_DOMAIN}) {
         return 301 https://$host$request_uri;
     } # managed by Certbot
 
     listen 80;
-    server_name 13-209-160-89.sslip.io;
+    server_name ${API_DOMAIN};
     return 404; # managed by Certbot
 }

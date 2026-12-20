@@ -29,12 +29,19 @@ corepack pnpm dev
 
 ## 백엔드 연결
 
-개발 시 Vite 프록시, Vercel 배포 시 `vercel.json`의 rewrite가 다음 경로를 전달합니다.
+개발 시 Vite가 `/api/v1` 요청을 기본적으로 `http://127.0.0.1:8000`에 전달합니다.
+배포된 API와 S3 프록시를 사용하려면 `frontend/.env.local`에 아래 두 값을 채우고 개발 서버를 다시 시작하세요.
 
-- `/api/v1/*` → `https://13-209-160-89.sslip.io/api/v1/*`
-- `/pdf-file/*` → `https://ieobom-materials.s3.amazonaws.com/*`
+```dotenv
+API_DOMAIN=api.example.com
+S3_BUCKET_NAME=your-bucket-name
+```
 
-다른 API 서버를 사용하려면 `VITE_API_BASE_URL`을 설정하고 다시 빌드합니다. `VITE_` 변수는 브라우저에 공개되므로 비밀키를 넣지 마세요. S3 업로드에는 버킷의 CORS 설정이 필요합니다.
+`API_DOMAIN`에는 프로토콜과 경로를 뺀 도메인만 입력합니다. `S3_BUCKET_NAME`은 백엔드와 같은 값을 사용합니다.
+버킷 이름을 설정하면 PDF 뷰어가 `/pdf-file`을 통해 S3 원본을 읽습니다. 비워 두면 서명된 URL을 직접 사용하므로 S3 CORS에 GET도 허용해야 합니다.
+업로드는 항상 서명된 URL로 직접 PUT합니다.
+
+`VITE_API_BASE_URL`을 설정하면 브라우저가 프록시 대신 해당 주소를 직접 호출합니다. 이 값은 빌드 결과에 포함됩니다.
 
 ## 검증
 
